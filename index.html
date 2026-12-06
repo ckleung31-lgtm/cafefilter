@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-<title>堅多場景濾鏡</title>
+<title>文青 × 電影場景濾鏡</title>
 <style>
   * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
   body {
@@ -55,7 +55,7 @@
 </style>
 </head>
 <body>
-<header>堅多場景濾鏡</header>
+<header>文青 × 電影場景濾鏡</header>
 
 <div class="stage">
   <div class="placeholder" id="placeholder">上傳或拍一張照片開始</div>
@@ -81,100 +81,54 @@
 <canvas id="canvas" style="display:none"></canvas>
 
 <script>
-// ===== 濾鏡預設：文青風格，參數為 0~1 正規化強度 =====
+// ===== 濾鏡預設 =====
 const PRESETS = {
   cafe: {
     label: '咖啡室',
-    temp: -0.06,      // 色溫：負=偏冷，正=偏暖
-    tint: 0.02,       // 色調：正=偏洋紅
-    contrast: 0.12,
-    brightness: 0.02,
-    saturation: -0.08,
-    fade: 0.10,       // 褪色（拉高暗部）
-    vignette: 0.18,
-    grain: 0.04,
-    shadowsWarm: 0.03 // 暗部加暖
+    temp: -0.06, tint: 0.02, contrast: 0.12, brightness: 0.02,
+    saturation: -0.08, fade: 0.10, vignette: 0.18, grain: 0.04,
+    shadowsWarm: 0.03, highlightWarm: 0, greenCast: 0
   },
   outdoor: {
     label: '戶外',
-    temp: 0.02,
-    tint: -0.01,
-    contrast: 0.16,
-    brightness: 0.01,
-    saturation: 0.06,
-    fade: 0.06,
-    vignette: 0.12,
-    grain: 0.02,
-    shadowsWarm: 0.0
+    temp: 0.02, tint: -0.01, contrast: 0.16, brightness: 0.01,
+    saturation: 0.06, fade: 0.06, vignette: 0.12, grain: 0.02,
+    shadowsWarm: 0, highlightWarm: 0, greenCast: 0
   },
   food: {
     label: '食物',
-    temp: 0.05,
-    tint: 0.02,
-    contrast: 0.08,
-    brightness: 0.03,
-    saturation: 0.10,
-    fade: 0.04,
-    vignette: 0.10,
-    grain: 0.02,
-    shadowsWarm: 0.02
+    temp: 0.05, tint: 0.02, contrast: 0.08, brightness: 0.03,
+    saturation: 0.10, fade: 0.04, vignette: 0.10, grain: 0.02,
+    shadowsWarm: 0.02, highlightWarm: 0, greenCast: 0
   },
   portrait: {
     label: '人像',
-    temp: 0.03,
-    tint: 0.03,
-    contrast: 0.05,
-    brightness: 0.04,
-    saturation: -0.02,
-    fade: 0.08,
-    vignette: 0.10,
-    grain: 0.02,
-    shadowsWarm: 0.04
+    temp: 0.03, tint: 0.03, contrast: 0.05, brightness: 0.04,
+    saturation: -0.02, fade: 0.08, vignette: 0.10, grain: 0.02,
+    shadowsWarm: 0.04, highlightWarm: 0, greenCast: 0
   },
   mono: {
     label: '黑白',
-    temp: 0,
-    tint: 0,
-    contrast: 0.20,
-    brightness: 0.0,
-    saturation: -1.0, // 全去色
-    fade: 0.06,
-    vignette: 0.20,
-    grain: 0.06,
-    shadowsWarm: 0.0
-  }
-
+    temp: 0, tint: 0, contrast: 0.20, brightness: 0.0,
+    saturation: -1.0, fade: 0.06, vignette: 0.20, grain: 0.06,
+    shadowsWarm: 0, highlightWarm: 0, greenCast: 0
+  },
   bladeRunner: {
     label: 'Blade Runner',
-    temp: 0.10,        // 整體偏暖
-    tint: 0.04,        // 帶一點洋紅
-    contrast: 0.22,
-    brightness: -0.02,
-    saturation: -0.15, // 低飽和
-    fade: 0.14,        // 霧霾感
-    vignette: 0.26,
-    grain: 0.06,
-    shadowsWarm: -0.10, // 負值 = 暗部偏冷（青藍）
-    highlightWarm: 0.08 // 新增：高光偏暖橙
+    temp: 0.10, tint: 0.04, contrast: 0.22, brightness: -0.02,
+    saturation: -0.15, fade: 0.14, vignette: 0.26, grain: 0.06,
+    shadowsWarm: -0.10, highlightWarm: 0.08, greenCast: 0
   },
   matrix: {
     label: 'Matrix',
-    temp: -0.04,
-    tint: -0.08,       // 偏綠（負 tint 往綠走）
-    contrast: 0.24,
-    brightness: -0.04,
-    saturation: -0.20,
-    fade: 0.08,
-    vignette: 0.28,
-    grain: 0.05,
-    shadowsWarm: -0.06,
-    highlightWarm: -0.04,
-    greenCast: 0.12    // 新增：整體綠色偏移
-  },
+    temp: -0.04, tint: -0.08, contrast: 0.24, brightness: -0.04,
+    saturation: -0.20, fade: 0.08, vignette: 0.28, grain: 0.05,
+    shadowsWarm: -0.06, highlightWarm: -0.04, greenCast: 0.12
+  }
 };
 
 let currentKey = 'cafe';
-let currentImage = null; // Image 物件
+let currentImage = null;
 let strength = 0.8;
 
 const preview = document.getElementById('preview');
@@ -232,11 +186,10 @@ function loadFile(input) {
 loadFile(document.getElementById('fileInput'));
 loadFile(document.getElementById('cameraInput'));
 
-// ===== 核心渲染 =====
+// ===== 核心渲染（預覽用，限制最長邊 1400px） =====
 function render() {
   if (!currentImage) return;
   const img = currentImage;
-  // 預覽限制最長邊 1400px，避免手機卡頓
   const maxSide = 1400;
   const scale = Math.min(1, maxSide / Math.max(img.width, img.height));
   const w = Math.round(img.width * scale);
@@ -244,13 +197,17 @@ function render() {
   canvas.width = w;
   canvas.height = h;
   ctx.drawImage(img, 0, 0, w, h);
+  applyFilterToCanvas(w, h);
+  preview.src = canvas.toDataURL('image/jpeg', 0.9);
+}
 
+// ===== 濾鏡運算（預覽與下載共用） =====
+function applyFilterToCanvas(w, h) {
   const p = PRESETS[currentKey];
   const s = strength;
   const data = ctx.getImageData(0, 0, w, h);
   const d = data.data;
 
-  // 正規化參數（乘上強度）
   const temp = p.temp * s;
   const tint = p.tint * s;
   const contrast = 1 + p.contrast * s;
@@ -260,8 +217,9 @@ function render() {
   const vignette = p.vignette * s;
   const grain = p.grain * s;
   const shadowsWarm = p.shadowsWarm * s;
+  const highlightWarm = (p.highlightWarm || 0) * s;
+  const greenCast = (p.greenCast || 0) * s;
 
-  // 預先算色溫/色調乘數
   const rMul = 1 + temp * 0.35 + tint * 0.15;
   const gMul = 1 - tint * 0.10;
   const bMul = 1 - temp * 0.35 + tint * 0.15;
@@ -278,29 +236,43 @@ function render() {
     // 亮度
     if (brightness) { r += 255 * brightness; g += 255 * brightness; b += 255 * brightness; }
 
-    // 對比（以 128 為中心）
+    // 對比
     r = (r - 128) * contrast + 128;
     g = (g - 128) * contrast + 128;
     b = (b - 128) * contrast + 128;
 
-    // 飽和度（用亮度混合）
+    // 飽和度
     const lum = 0.299 * r + 0.587 * g + 0.114 * b;
     r = lum + (r - lum) * sat;
     g = lum + (g - lum) * sat;
     b = lum + (b - lum) * sat;
 
-    // 褪色：拉高暗部，降低對比
+    // 褪色（霧霾感）
     if (fade) {
       r = r * (1 - fade) + (128 + (r - 128) * 0.6) * fade;
       g = g * (1 - fade) + (128 + (g - 128) * 0.6) * fade;
       b = b * (1 - fade) + (128 + (b - 128) * 0.6) * fade;
     }
 
-    // 暗部加暖
+    // 暗部加暖 / 加冷
     if (shadowsWarm) {
       const l = (r + g + b) / 3;
       const wgt = Math.max(0, 1 - l / 180) * shadowsWarm * 255;
       r += wgt * 0.9; g += wgt * 0.5; b -= wgt * 0.2;
+    }
+
+    // 高光加暖（Blade Runner）
+    if (highlightWarm) {
+      const l = (r + g + b) / 3;
+      const wgt = Math.max(0, (l - 90) / 165) * highlightWarm * 255;
+      r += wgt * 0.9; g += wgt * 0.4; b -= wgt * 0.3;
+    }
+
+    // 整體綠色偏移（Matrix）
+    if (greenCast) {
+      g += greenCast * 40;
+      r -= greenCast * 18;
+      b -= greenCast * 18;
     }
 
     // 暗角
@@ -313,7 +285,7 @@ function render() {
       r *= v; g *= v; b *= v;
     }
 
-    // 顆粒（簡易隨機）
+    // 顆粒
     if (grain) {
       const n = (Math.random() - 0.5) * grain * 255;
       r += n; g += n; b += n;
@@ -325,9 +297,6 @@ function render() {
   }
 
   ctx.putImageData(data, 0, 0);
-
-  // 更新預覽（用 canvas 輸出成 dataURL 給 img 顯示，避免重複繪製）
-  preview.src = canvas.toDataURL('image/jpeg', 0.9);
 }
 
 // ===== 下載：用全解析度重新渲染 =====
@@ -344,67 +313,6 @@ saveBtn.onclick = () => {
   a.href = canvas.toDataURL('image/jpeg', 0.92);
   a.click();
 };
-
-// 把渲染邏輯抽成可重用（下載時用全解析度）
-function applyFilterToCanvas(w, h) {
-  const p = PRESETS[currentKey];
-  const s = strength;
-  const data = ctx.getImageData(0, 0, w, h);
-  const d = data.data;
-  const temp = p.temp * s;
-  const tint = p.tint * s;
-  const contrast = 1 + p.contrast * s;
-  const brightness = p.brightness * s;
-  const sat = 1 + p.saturation * s;
-  const fade = p.fade * s;
-  const vignette = p.vignette * s;
-  const grain = p.grain * s;
-  const shadowsWarm = p.shadowsWarm * s;
-  const rMul = 1 + temp * 0.35 + tint * 0.15;
-  const gMul = 1 - tint * 0.10;
-  const bMul = 1 - temp * 0.35 + tint * 0.15;
-  const cx = w / 2, cy = h / 2;
-  const maxDist = Math.sqrt(cx * cx + cy * cy);
-
-  for (let i = 0; i < d.length; i += 4) {
-    let r = d[i], g = d[i+1], b = d[i+2];
-    r *= rMul; g *= gMul; b *= bMul;
-    if (brightness) { r += 255 * brightness; g += 255 * brightness; b += 255 * brightness; }
-    r = (r - 128) * contrast + 128;
-    g = (g - 128) * contrast + 128;
-    b = (b - 128) * contrast + 128;
-    const lum = 0.299 * r + 0.587 * g + 0.114 * b;
-    r = lum + (r - lum) * sat;
-    g = lum + (g - lum) * sat;
-    b = lum + (b - lum) * sat;
-    if (fade) {
-      r = r * (1 - fade) + (128 + (r - 128) * 0.6) * fade;
-      g = g * (1 - fade) + (128 + (g - 128) * 0.6) * fade;
-      b = b * (1 - fade) + (128 + (b - 128) * 0.6) * fade;
-    }
-    if (shadowsWarm) {
-      const l = (r + g + b) / 3;
-      const wgt = Math.max(0, 1 - l / 180) * shadowsWarm * 255;
-      r += wgt * 0.9; g += wgt * 0.5; b -= wgt * 0.2;
-    }
-    if (vignette) {
-      const px = (i / 4) % w;
-      const py = Math.floor((i / 4) / w);
-      const dx = px - cx, dy = py - cy;
-      const dist = Math.sqrt(dx*dx + dy*dy) / maxDist;
-      const v = 1 - vignette * Math.pow(dist, 2.2);
-      r *= v; g *= v; b *= v;
-    }
-    if (grain) {
-      const n = (Math.random() - 0.5) * grain * 255;
-      r += n; g += n; b += n;
-    }
-    d[i]   = r < 0 ? 0 : r > 255 ? 255 : r;
-    d[i+1] = g < 0 ? 0 : g > 255 ? 255 : g;
-    d[i+2] = b < 0 ? 0 : b > 255 ? 255 : b;
-  }
-  ctx.putImageData(data, 0, 0);
-}
 </script>
 </body>
 </html>
