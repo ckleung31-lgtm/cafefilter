@@ -3,63 +3,84 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-<title>文青 × 電影場景濾鏡</title>
+<title>Green Door Coffee · 咖啡光影濾鏡</title>
 <style>
   * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
   body {
-    margin: 0; background: #111; color: #eee;
+    margin: 0; background: #121110; color: #efeae4;
     font-family: -apple-system, "PingFang TC", "Microsoft JhengHei", sans-serif;
     display: flex; flex-direction: column; min-height: 100vh;
+    overflow: hidden;
   }
-  header { padding: 12px 16px; font-size: 15px; letter-spacing: 1px; color: #bbb; text-align: center; }
+  header {
+    padding: 12px 16px; font-size: 15px; letter-spacing: 1.5px;
+    color: #d6c7b2; text-align: center; border-bottom: 1px solid #24211e;
+  }
+  header span { display: block; font-size: 11px; color: #8c7e6f; letter-spacing: 2px; margin-top: 2px; }
   .stage {
     flex: 1; display: flex; align-items: center; justify-content: center;
-    padding: 0 12px; min-height: 0;
+    padding: 0 12px; min-height: 0; position: relative; touch-action: pan-y;
   }
   #preview {
-    max-width: 100%; max-height: 55vh; border-radius: 6px;
+    max-width: 100%; max-height: 54vh; border-radius: 6px;
     background: #000; display: none; object-fit: contain;
+    user-select: none; -webkit-user-drag: none;
   }
   .placeholder {
     width: 100%; max-width: 360px; aspect-ratio: 4/3;
-    border: 1px dashed #444; border-radius: 6px;
+    border: 1px dashed #3d3731; border-radius: 6px;
     display: flex; align-items: center; justify-content: center;
-    color: #666; font-size: 14px; text-align: center; padding: 20px;
+    color: #7c7165; font-size: 14px; text-align: center; padding: 20px;
   }
-  .controls { padding: 8px 16px 20px; }
+  .orig-badge {
+    position: absolute; top: 10px; left: 50%; transform: translateX(-50%);
+    background: rgba(0, 0, 0, 0.72); color: #efeae4; font-size: 11px;
+    padding: 4px 10px; border-radius: 12px; letter-spacing: 1px;
+    display: none; pointer-events: none;
+  }
+  .swipe-hint {
+    position: absolute; bottom: 8px; left: 0; right: 0;
+    text-align: center; font-size: 11px; color: #6e6358; pointer-events: none;
+  }
+  .controls { padding: 8px 16px 20px; background: #121110; }
   .filters {
     display: flex; gap: 8px; overflow-x: auto; padding: 8px 0 12px;
     scrollbar-width: none;
   }
   .filters::-webkit-scrollbar { display: none; }
   .filter-btn {
-    flex: 0 0 auto; padding: 10px 16px; border-radius: 20px;
-    border: 1px solid #333; background: #1a1a1a; color: #aaa;
-    font-size: 14px; white-space: nowrap; cursor: pointer;
+    flex: 0 0 auto; padding: 9px 15px; border-radius: 20px;
+    border: 1px solid #2e2a26; background: #1b1917; color: #a89c8e;
+    font-size: 13.5px; white-space: nowrap; cursor: pointer;
   }
-  .filter-btn.active { background: #eee; color: #111; border-color: #eee; }
+  .filter-btn.active { background: #e8dfd3; color: #161412; border-color: #e8dfd3; font-weight: 600; }
   .strength-row {
     display: flex; align-items: center; gap: 12px; margin-bottom: 14px;
-    font-size: 13px; color: #888;
+    font-size: 13px; color: #96897b;
   }
-  input[type=range] { flex: 1; accent-color: #eee; }
+  input[type=range] { flex: 1; accent-color: #e8dfd3; }
   .actions { display: flex; gap: 10px; }
   .btn {
-    flex: 1; padding: 14px; border-radius: 8px; border: none;
-    font-size: 15px; font-weight: 600; cursor: pointer;
+    flex: 1; padding: 13px; border-radius: 8px; border: none;
+    font-size: 14.5px; font-weight: 600; cursor: pointer;
   }
-  .btn-primary { background: #eee; color: #111; }
-  .btn-secondary { background: #222; color: #eee; border: 1px solid #333; }
+  .btn-primary { background: #e8dfd3; color: #161412; }
+  .btn-secondary { background: #1e1c1a; color: #efeae4; border: 1px solid #332e29; }
   .btn:disabled { opacity: 0.35; }
   input[type=file] { display: none; }
 </style>
 </head>
 <body>
-<header>文青 × 電影場景濾鏡</header>
+<header>
+  GREEN DOOR COFFEE
+  <span>咖啡光影與底片調色</span>
+</header>
 
-<div class="stage">
-  <div class="placeholder" id="placeholder">上傳或拍一張照片開始</div>
+<div class="stage" id="stage">
+  <div class="placeholder" id="placeholder">選取或拍攝一張咖啡照片開始</div>
   <img id="preview" alt="預覽">
+  <div class="orig-badge" id="origBadge">原圖對比</div>
+  <div class="swipe-hint" id="swipeHint" style="display:none">← 左右滑動切換 · 按住畫面看原圖 →</div>
 </div>
 
 <div class="controls">
@@ -81,85 +102,147 @@
 <canvas id="canvas" style="display:none"></canvas>
 
 <script>
-// ===== 濾鏡預設 =====
+// ============================================================
+// 預設參數說明：
+// highlightRollOff: 高光柔順壓縮 (0-1)，保留液體/瓷杯反光而不爆白
+// hueShifts: { target, range, shift, strength }
+// curve: { contrast, blackLift, blueShadow, blueHighlight, greenMid }
+// colorGrade: { shadowHue, shadowSat, midHue, midSat, highHue, highSat }
+// ============================================================
 const PRESETS = {
-  cafe: {
-    label: '咖啡室',
-    temp: -0.06, tint: 0.02, contrast: 0.12, brightness: 0.02,
-    saturation: -0.08, fade: 0.10, vignette: 0.18, grain: 0.04,
-    shadowsWarm: 0.03, highlightWarm: 0, greenCast: 0
+  greendoor: {
+    label: 'Green Door',
+    temp: 0.03, tint: 0.01, contrast: 0.14, brightness: 0.02,
+    saturation: 0.03, fade: 0.03, highlightRollOff: 0.35, vignette: 0.12, grain: 0.02,
+    shadowsWarm: 0.02, highlightWarm: 0.02, greenCast: 0,
+    hueShifts: [
+      { target: 35, range: 25, shift: 4, strength: 0.45 } // 琥珀棕層次
+    ],
+    curve: { contrast: 0.08, blackLift: 0.02, blueShadow: 0, blueHighlight: 0, greenMid: 0 },
+    colorGrade: { shadowHue: 205, shadowSat: 0.06, midHue: 32, midSat: 0.08, highHue: 42, highSat: 0.05 },
+    calibrateBlue: 0.05
   },
-  outdoor: {
-    label: '戶外',
-    temp: 0.02, tint: -0.01, contrast: 0.16, brightness: 0.01,
-    saturation: 0.06, fade: 0.06, vignette: 0.12, grain: 0.02,
-    shadowsWarm: 0, highlightWarm: 0, greenCast: 0
+  fujifilm: {
+    label: 'Fujifilm',
+    temp: -0.02, tint: 0.01, contrast: 0.16, brightness: 0.01,
+    saturation: -0.14, fade: 0.09, highlightRollOff: 0.45, vignette: 0.15, grain: 0.04,
+    shadowsWarm: -0.02, highlightWarm: 0.03, greenCast: 0,
+    hueShifts: [
+      { target: 45,  range: 30, shift: -8,  strength: 0.6 },
+      { target: 135, range: 40, shift: 18,  strength: 0.65 },
+      { target: 210, range: 35, shift: -12, strength: 0.6 }
+    ],
+    curve: { contrast: 0.12, blackLift: 0.04, blueShadow: 0.06, blueHighlight: -0.05, greenMid: 0.02 },
+    colorGrade: { shadowHue: 195, shadowSat: 0.14, midHue: 170, midSat: 0.05, highHue: 40, highSat: 0.12 },
+    calibrateBlue: 0.08
   },
-  food: {
-    label: '食物',
-    temp: 0.05, tint: 0.02, contrast: 0.08, brightness: 0.03,
-    saturation: 0.10, fade: 0.04, vignette: 0.10, grain: 0.02,
-    shadowsWarm: 0.02, highlightWarm: 0, greenCast: 0
+  leica: {
+    label: 'Leica',
+    temp: 0.04, tint: 0.0, contrast: 0.25, brightness: -0.01,
+    saturation: 0.02, fade: 0.04, highlightRollOff: 0.30, vignette: 0.20, grain: 0.03,
+    shadowsWarm: 0.02, highlightWarm: 0.04, greenCast: 0,
+    hueShifts: [
+      { target: 25, range: 25, shift: 6, strength: 0.5 },
+      { target: 50, range: 25, shift: -6, strength: 0.4 }
+    ],
+    curve: { contrast: 0.18, blackLift: 0.02, blueShadow: 0.02, blueHighlight: -0.04, greenMid: 0 },
+    colorGrade: { shadowHue: 215, shadowSat: 0.08, midHue: 30, midSat: 0.10, highHue: 38, highSat: 0.12 },
+    calibrateBlue: 0.12
   },
-  portrait: {
-    label: '人像',
-    temp: 0.03, tint: 0.03, contrast: 0.05, brightness: 0.04,
-    saturation: -0.02, fade: 0.08, vignette: 0.10, grain: 0.02,
-    shadowsWarm: 0.04, highlightWarm: 0, greenCast: 0
-  },
-  mono: {
-    label: '黑白',
-    temp: 0, tint: 0, contrast: 0.20, brightness: 0.0,
-    saturation: -1.0, fade: 0.06, vignette: 0.20, grain: 0.06,
-    shadowsWarm: 0, highlightWarm: 0, greenCast: 0
+  canon: {
+    label: 'Canon',
+    temp: 0.05, tint: 0.03, contrast: 0.08, brightness: 0.04,
+    saturation: 0.04, fade: 0.04, highlightRollOff: 0.40, vignette: 0.08, grain: 0.01,
+    shadowsWarm: 0.02, highlightWarm: 0.02, greenCast: 0,
+    hueShifts: [
+      { target: 20, range: 25, shift: 5, strength: 0.45 },
+      { target: 55, range: 25, shift: -4, strength: 0.35 }
+    ],
+    curve: { contrast: 0.05, blackLift: 0.02, blueShadow: 0, blueHighlight: 0, greenMid: 0 },
+    colorGrade: { shadowHue: 200, shadowSat: 0.04, midHue: 28, midSat: 0.07, highHue: 45, highSat: 0.08 },
+    calibrateBlue: 0
   },
   bladeRunner: {
     label: 'Blade Runner',
-    temp: 0.10, tint: 0.04, contrast: 0.22, brightness: -0.02,
-    saturation: -0.15, fade: 0.14, vignette: 0.26, grain: 0.06,
-    shadowsWarm: -0.10, highlightWarm: 0.08, greenCast: 0
+    temp: -0.06, tint: 0.03, contrast: 0.26, brightness: -0.02,
+    saturation: -0.12, fade: 0.14, highlightRollOff: 0.35, vignette: 0.25, grain: 0.05,
+    shadowsWarm: -0.06, highlightWarm: 0.06, greenCast: 0,
+    hueShifts: [
+      { target: 15,  range: 25, shift: 12,  strength: 0.8 },
+      { target: 50,  range: 30, shift: -28, strength: 0.9 },
+      { target: 160, range: 40, shift: 45,  strength: 0.85 },
+      { target: 220, range: 35, shift: -28, strength: 0.8 },
+      { target: 315, range: 30, shift: 18,  strength: 0.75 }
+    ],
+    curve: { contrast: 0.18, blackLift: 0.05, blueShadow: 0.12, blueHighlight: -0.10, greenMid: 0 },
+    colorGrade: { shadowHue: 210, shadowSat: 0.20, midHue: 200, midSat: 0.06, highHue: 40, highSat: 0.20 },
+    calibrateBlue: 0.25
   },
   matrix: {
     label: 'Matrix',
-    temp: -0.04, tint: -0.08, contrast: 0.24, brightness: -0.04,
-    saturation: -0.20, fade: 0.08, vignette: 0.28, grain: 0.05,
-    shadowsWarm: -0.06, highlightWarm: -0.04, greenCast: 0.12
+    temp: -0.06, tint: -0.10, contrast: 0.28, brightness: -0.04,
+    saturation: -0.18, fade: 0.08, highlightRollOff: 0.30, vignette: 0.28, grain: 0.05,
+    shadowsWarm: -0.04, highlightWarm: -0.02, greenCast: 0.10,
+    hueShifts: [
+      { target: 50,  range: 30, shift: 32, strength: 0.85 },
+      { target: 120, range: 35, shift: 8,  strength: 0.6 },
+      { target: 190, range: 30, shift: 18, strength: 0.7 }
+    ],
+    curve: { contrast: 0.14, blackLift: 0.04, blueShadow: 0.04, blueHighlight: -0.02, greenMid: 0.10 },
+    colorGrade: { shadowHue: 150, shadowSat: 0.18, midHue: 135, midSat: 0.12, highHue: 180, highSat: 0.04 },
+    calibrateBlue: 0.10
   }
 };
 
-let currentKey = 'cafe';
+let currentKey = 'greendoor';
 let currentImage = null;
+let originalDataUrl = '';
 let strength = 0.8;
+let rafId = null;
 
 const preview = document.getElementById('preview');
 const placeholder = document.getElementById('placeholder');
+const origBadge = document.getElementById('origBadge');
 const canvas = document.getElementById('canvas');
 const ctx = canvas.getContext('2d');
 const filtersEl = document.getElementById('filters');
 const strengthEl = document.getElementById('strength');
 const strengthVal = document.getElementById('strengthVal');
 const saveBtn = document.getElementById('saveBtn');
+const swipeHint = document.getElementById('swipeHint');
+const stage = document.getElementById('stage');
 
-// ===== 建立濾鏡按鈕 =====
-Object.entries(PRESETS).forEach(([key, p]) => {
+const presetKeys = Object.keys(PRESETS);
+presetKeys.forEach((key) => {
   const btn = document.createElement('button');
   btn.className = 'filter-btn' + (key === currentKey ? ' active' : '');
-  btn.textContent = p.label;
-  btn.onclick = () => {
-    currentKey = key;
-    document.querySelectorAll('.filter-btn').forEach(b => b.classList.remove('active'));
-    btn.classList.add('active');
-    render();
-  };
+  btn.textContent = PRESETS[key].label;
+  btn.onclick = () => selectFilter(key);
   filtersEl.appendChild(btn);
 });
 
-// ===== 強度滑桿 =====
+function selectFilter(key) {
+  currentKey = key;
+  document.querySelectorAll('.filter-btn').forEach(b => b.classList.remove('active'));
+  const idx = presetKeys.indexOf(key);
+  filtersEl.children[idx].classList.add('active');
+  filtersEl.children[idx].scrollIntoView({ behavior: 'smooth', inline: 'center', block: 'nearest' });
+  scheduleRender();
+}
+
 strengthEl.oninput = () => {
   strength = strengthEl.value / 100;
   strengthVal.textContent = strengthEl.value + '%';
-  render();
+  scheduleRender();
 };
+
+function scheduleRender() {
+  if (rafId) cancelAnimationFrame(rafId);
+  rafId = requestAnimationFrame(() => {
+    rafId = null;
+    render();
+  });
+}
 
 // ===== 選照片 / 拍照 =====
 document.getElementById('pickBtn').onclick = () => document.getElementById('fileInput').click();
@@ -173,8 +256,19 @@ function loadFile(input) {
     const img = new Image();
     img.onload = () => {
       currentImage = img;
+      // 製作預覽用原圖快取
+      const maxSide = 1400;
+      const scale = Math.min(1, maxSide / Math.max(img.width, img.height));
+      const pw = Math.round(img.width * scale);
+      const ph = Math.round(img.height * scale);
+      canvas.width = pw;
+      canvas.height = ph;
+      ctx.drawImage(img, 0, 0, pw, ph);
+      originalDataUrl = canvas.toDataURL('image/jpeg', 0.9);
+
       placeholder.style.display = 'none';
       preview.style.display = 'block';
+      swipeHint.style.display = 'block';
       saveBtn.disabled = false;
       render();
       URL.revokeObjectURL(url);
@@ -186,7 +280,100 @@ function loadFile(input) {
 loadFile(document.getElementById('fileInput'));
 loadFile(document.getElementById('cameraInput'));
 
-// ===== 核心渲染（預覽用，限制最長邊 1400px） =====
+// ===== 按住畫面看原圖 + 左右滑動切換濾鏡 =====
+let touchStartX = 0, touchStartY = 0, isSwiping = false, holdTimer = null, showingOrig = false;
+
+function showOriginal(active) {
+  if (!currentImage || showingOrig === active) return;
+  showingOrig = active;
+  origBadge.style.display = active ? 'block' : 'none';
+  if (active) {
+    preview.src = originalDataUrl;
+  } else {
+    render();
+  }
+}
+
+stage.addEventListener('touchstart', (e) => {
+  if (!currentImage) return;
+  touchStartX = e.touches[0].clientX;
+  touchStartY = e.touches[0].clientY;
+  isSwiping = false;
+  holdTimer = setTimeout(() => {
+    if (!isSwiping) showOriginal(true);
+  }, 220);
+}, { passive: true });
+
+stage.addEventListener('touchmove', (e) => {
+  if (!currentImage) return;
+  const dx = e.touches[0].clientX - touchStartX;
+  const dy = e.touches[0].clientY - touchStartY;
+  if (Math.abs(dx) > 12 && Math.abs(dx) > Math.abs(dy)) {
+    clearTimeout(holdTimer);
+    showOriginal(false);
+    isSwiping = true;
+    e.preventDefault();
+  }
+}, { passive: false });
+
+stage.addEventListener('touchend', (e) => {
+  clearTimeout(holdTimer);
+  if (!currentImage) return;
+  if (showingOrig) {
+    showOriginal(false);
+    return;
+  }
+  const dx = e.changedTouches[0].clientX - touchStartX;
+  if (isSwiping && Math.abs(dx) > 50) {
+    const idx = presetKeys.indexOf(currentKey);
+    const nextIdx = dx < 0
+      ? (idx + 1) % presetKeys.length
+      : (idx - 1 + presetKeys.length) % presetKeys.length;
+    selectFilter(presetKeys[nextIdx]);
+  }
+}, { passive: true });
+
+// 桌面滑鼠按住預覽原圖
+preview.addEventListener('mousedown', () => showOriginal(true));
+window.addEventListener('mouseup', () => showOriginal(false));
+
+// ===== 色彩轉換工具 =====
+function rgbToHsv(r, g, b) {
+  r /= 255; g /= 255; b /= 255;
+  const max = Math.max(r, g, b), min = Math.min(r, g, b);
+  const d = max - min;
+  let h = 0;
+  if (d !== 0) {
+    if (max === r) h = ((g - b) / d) % 6;
+    else if (max === g) h = (b - r) / d + 2;
+    else h = (r - g) / d + 4;
+    h *= 60;
+    if (h < 0) h += 360;
+  }
+  return { h, s: max === 0 ? 0 : d / max, v: max };
+}
+
+function hueToRgbOffset(deg) {
+  const h = ((deg % 360) + 360) % 360;
+  const x = 1 - Math.abs((h / 60) % 2 - 1);
+  let r = 0, g = 0, b = 0;
+  if (h < 60)       { r = 1; g = x; b = 0; }
+  else if (h < 120) { r = x; g = 1; b = 0; }
+  else if (h < 180) { r = 0; g = 1; b = x; }
+  else if (h < 240) { r = 0; g = x; b = 1; }
+  else if (h < 300) { r = x; g = 0; b = 1; }
+  else              { r = 1; g = 0; b = x; }
+  return { r: r - 0.35, g: g - 0.35, b: b - 0.35 };
+}
+
+function softRollOffChannel(v, amount) {
+  if (!amount || v <= 160) return v;
+  const t = Math.min(1, (v - 160) / 95);
+  const compressed = 160 + (v - 160) * (1 - amount * 0.35 * t);
+  return v * (1 - amount) + compressed * amount;
+}
+
+// ===== 核心渲染（預覽用，最長邊 1400px） =====
 function render() {
   if (!currentImage) return;
   const img = currentImage;
@@ -201,10 +388,12 @@ function render() {
   preview.src = canvas.toDataURL('image/jpeg', 0.9);
 }
 
-// ===== 濾鏡運算（預覽與下載共用） =====
+// ===== 濾鏡運算 =====
 function applyFilterToCanvas(w, h) {
   const p = PRESETS[currentKey];
   const s = strength;
+  if (s <= 0) return;
+
   const data = ctx.getImageData(0, 0, w, h);
   const d = data.data;
 
@@ -214,78 +403,214 @@ function applyFilterToCanvas(w, h) {
   const brightness = p.brightness * s;
   const sat = 1 + p.saturation * s;
   const fade = p.fade * s;
+  const rollOff = (p.highlightRollOff || 0) * s;
   const vignette = p.vignette * s;
   const grain = p.grain * s;
   const shadowsWarm = p.shadowsWarm * s;
   const highlightWarm = (p.highlightWarm || 0) * s;
   const greenCast = (p.greenCast || 0) * s;
+  const calibrateBlue = (p.calibrateBlue || 0) * s;
 
   const rMul = 1 + temp * 0.35 + tint * 0.15;
   const gMul = 1 - tint * 0.10;
   const bMul = 1 - temp * 0.35 + tint * 0.15;
 
+  const hueShifts = (p.hueShifts || []).map(hs => ({
+    target: hs.target,
+    range: hs.range,
+    shift: hs.shift * s,
+    strength: hs.strength * s
+  }));
+
+  const curve = p.curve ? {
+    contrast: p.curve.contrast * s,
+    blackLift: p.curve.blackLift * s,
+    blueShadow: p.curve.blueShadow * s,
+    blueHighlight: p.curve.blueHighlight * s,
+    greenMid: p.curve.greenMid * s
+  } : null;
+
+  const grade = p.colorGrade ? {
+    shadowSat: p.colorGrade.shadowSat * s,
+    midSat: p.colorGrade.midSat * s,
+    highSat: p.colorGrade.highSat * s,
+    shadowVec: hueToRgbOffset(p.colorGrade.shadowHue),
+    midVec: hueToRgbOffset(p.colorGrade.midHue),
+    highVec: hueToRgbOffset(p.colorGrade.highHue)
+  } : null;
+
   const cx = w / 2, cy = h / 2;
-  const maxDist = Math.sqrt(cx * cx + cy * cy);
+  const maxDistSq = cx * cx + cy * cy;
 
   for (let i = 0; i < d.length; i += 4) {
     let r = d[i], g = d[i+1], b = d[i+2];
 
-    // 色溫 / 色調
+    // 1. 色溫 / 色調
     r *= rMul; g *= gMul; b *= bMul;
 
-    // 亮度
-    if (brightness) { r += 255 * brightness; g += 255 * brightness; b += 255 * brightness; }
+    // 2. 亮度
+    if (brightness) {
+      const bShift = 255 * brightness;
+      r += bShift; g += bShift; b += bShift;
+    }
 
-    // 對比
+    // 3. 對比度
     r = (r - 128) * contrast + 128;
     g = (g - 128) * contrast + 128;
     b = (b - 128) * contrast + 128;
 
-    // 飽和度
+    // 4. 高光柔順捲落
+    if (rollOff) {
+      r = softRollOffChannel(r, rollOff);
+      g = softRollOffChannel(g, rollOff);
+      b = softRollOffChannel(b, rollOff);
+    }
+
+    // 5. 飽和度
     const lum = 0.299 * r + 0.587 * g + 0.114 * b;
     r = lum + (r - lum) * sat;
     g = lum + (g - lum) * sat;
     b = lum + (b - lum) * sat;
 
-    // 褪色（霧霾感）
-    if (fade) {
-      r = r * (1 - fade) + (128 + (r - 128) * 0.6) * fade;
-      g = g * (1 - fade) + (128 + (g - 128) * 0.6) * fade;
-      b = b * (1 - fade) + (128 + (b - 128) * 0.6) * fade;
+    // 6. 色相選擇性偏移
+    if (hueShifts.length) {
+      const hsv = rgbToHsv(
+        Math.max(0, Math.min(255, r)),
+        Math.max(0, Math.min(255, g)),
+        Math.max(0, Math.min(255, b))
+      );
+      let totalShift = 0, totalWeight = 0;
+      for (let k = 0; k < hueShifts.length; k++) {
+        const hs = hueShifts[k];
+        let diff = Math.abs(hsv.h - hs.target);
+        if (diff > 180) diff = 360 - diff;
+        if (diff < hs.range) {
+          const wgt = (1 - diff / hs.range) * hs.strength;
+          totalShift += hs.shift * wgt;
+          totalWeight += wgt;
+        }
+      }
+      if (totalWeight > 0) {
+        const newH = (hsv.h + totalShift / totalWeight + 360) % 360;
+        const c = hsv.v * hsv.s;
+        const x = c * (1 - Math.abs((newH / 60) % 2 - 1));
+        const m = hsv.v - c;
+        let r2 = 0, g2 = 0, b2 = 0;
+        if (newH < 60)       { r2 = c; g2 = x; b2 = 0; }
+        else if (newH < 120) { r2 = x; g2 = c; b2 = 0; }
+        else if (newH < 180) { r2 = 0; g2 = c; b2 = x; }
+        else if (newH < 240) { r2 = 0; g2 = x; b2 = c; }
+        else if (newH < 300) { r2 = x; g2 = 0; b2 = c; }
+        else                 { r2 = c; g2 = 0; b2 = x; }
+        const blend = Math.min(1, totalWeight);
+        r = r * (1 - blend) + (r2 + m) * 255 * blend;
+        g = g * (1 - blend) + (g2 + m) * 255 * blend;
+        b = b * (1 - blend) + (b2 + m) * 255 * blend;
+      }
     }
 
-    // 暗部加暖 / 加冷
+    // 7. 曲線模擬
+    if (curve) {
+      const l = (r + g + b) / 765;
+      const sc = l < 0.5
+        ? l - curve.contrast * (l - l * l) * 2
+        : l + curve.contrast * (l - l * l) * 2;
+      const delta = (sc - l) * 255;
+      r += delta; g += delta; b += delta;
+
+      if (curve.blackLift) {
+        const lift = curve.blackLift * 255;
+        r = r * (1 - curve.blackLift) + lift;
+        g = g * (1 - curve.blackLift) + lift;
+        b = b * (1 - curve.blackLift) + lift;
+      }
+      if (curve.blueShadow || curve.blueHighlight) {
+        const l2 = (r + g + b) / 765;
+        const bAdd = l2 < 0.5
+          ? curve.blueShadow * (1 - l2 * 2)
+          : curve.blueHighlight * ((l2 - 0.5) * 2);
+        b += bAdd * 255;
+      }
+      if (curve.greenMid) {
+        const l3 = (r + g + b) / 765;
+        g += curve.greenMid * Math.sin(l3 * Math.PI) * 255;
+      }
+    }
+
+    // 8. 顏色分級（三向）
+    if (grade) {
+      const l = (r + g + b) / 765;
+      if (grade.shadowSat) {
+        const sw = Math.max(0, 1 - l * 2) * grade.shadowSat * 45;
+        r += grade.shadowVec.r * sw;
+        g += grade.shadowVec.g * sw;
+        b += grade.shadowVec.b * sw;
+      }
+      if (grade.midSat) {
+        const mw = Math.sin(l * Math.PI) * grade.midSat * 35;
+        r += grade.midVec.r * mw;
+        g += grade.midVec.g * mw;
+        b += grade.midVec.b * mw;
+      }
+      if (grade.highSat) {
+        const hw = Math.max(0, l * 2 - 1) * grade.highSat * 40;
+        r += grade.highVec.r * hw;
+        g += grade.highVec.g * hw;
+        b += grade.highVec.b * hw;
+      }
+    }
+
+    // 9. 藍原色校準
+    if (calibrateBlue) {
+      const warm = (r - b) / 255;
+      if (warm > 0) {
+        r += calibrateBlue * warm * 25;
+        b -= calibrateBlue * warm * 15;
+      } else {
+        b += calibrateBlue * (-warm) * 25;
+        r -= calibrateBlue * (-warm) * 15;
+      }
+    }
+
+    // 10. 暗部加暖 / 加冷
     if (shadowsWarm) {
       const l = (r + g + b) / 3;
       const wgt = Math.max(0, 1 - l / 180) * shadowsWarm * 255;
       r += wgt * 0.9; g += wgt * 0.5; b -= wgt * 0.2;
     }
 
-    // 高光加暖（Blade Runner）
+    // 11. 高光加暖
     if (highlightWarm) {
       const l = (r + g + b) / 3;
       const wgt = Math.max(0, (l - 90) / 165) * highlightWarm * 255;
       r += wgt * 0.9; g += wgt * 0.4; b -= wgt * 0.3;
     }
 
-    // 整體綠色偏移（Matrix）
+    // 12. 綠色偏移
     if (greenCast) {
       g += greenCast * 40;
       r -= greenCast * 18;
       b -= greenCast * 18;
     }
 
-    // 暗角
+    // 13. 褪色
+    if (fade) {
+      r = r * (1 - fade) + (128 + (r - 128) * 0.6) * fade;
+      g = g * (1 - fade) + (128 + (g - 128) * 0.6) * fade;
+      b = b * (1 - fade) + (128 + (b - 128) * 0.6) * fade;
+    }
+
+    // 14. 暗角
     if (vignette) {
-      const px = (i / 4) % w;
-      const py = Math.floor((i / 4) / w);
+      const px = (i >> 2) % w;
+      const py = ((i >> 2) / w) | 0;
       const dx = px - cx, dy = py - cy;
-      const dist = Math.sqrt(dx*dx + dy*dy) / maxDist;
-      const v = 1 - vignette * Math.pow(dist, 2.2);
+      const distSq = (dx * dx + dy * dy) / maxDistSq;
+      const v = 1 - vignette * Math.pow(distSq, 1.1);
       r *= v; g *= v; b *= v;
     }
 
-    // 顆粒
+    // 15. 顆粒
     if (grain) {
       const n = (Math.random() - 0.5) * grain * 255;
       r += n; g += n; b += n;
@@ -299,7 +624,7 @@ function applyFilterToCanvas(w, h) {
   ctx.putImageData(data, 0, 0);
 }
 
-// ===== 下載：用全解析度重新渲染 =====
+// ===== 下載：全解析度輸出 =====
 saveBtn.onclick = () => {
   if (!currentImage) return;
   const img = currentImage;
@@ -309,7 +634,7 @@ saveBtn.onclick = () => {
   ctx.drawImage(img, 0, 0, w, h);
   applyFilterToCanvas(w, h);
   const a = document.createElement('a');
-  a.download = 'filter_' + currentKey + '_' + Date.now() + '.jpg';
+  a.download = 'greendoor_' + currentKey + '_' + Date.now() + '.jpg';
   a.href = canvas.toDataURL('image/jpeg', 0.92);
   a.click();
 };
