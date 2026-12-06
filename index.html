@@ -143,6 +143,34 @@ const PRESETS = {
     grain: 0.06,
     shadowsWarm: 0.0
   }
+
+  bladeRunner: {
+    label: 'Blade Runner',
+    temp: 0.10,        // 整體偏暖
+    tint: 0.04,        // 帶一點洋紅
+    contrast: 0.22,
+    brightness: -0.02,
+    saturation: -0.15, // 低飽和
+    fade: 0.14,        // 霧霾感
+    vignette: 0.26,
+    grain: 0.06,
+    shadowsWarm: -0.10, // 負值 = 暗部偏冷（青藍）
+    highlightWarm: 0.08 // 新增：高光偏暖橙
+  },
+  matrix: {
+    label: 'Matrix',
+    temp: -0.04,
+    tint: -0.08,       // 偏綠（負 tint 往綠走）
+    contrast: 0.24,
+    brightness: -0.04,
+    saturation: -0.20,
+    fade: 0.08,
+    vignette: 0.28,
+    grain: 0.05,
+    shadowsWarm: -0.06,
+    highlightWarm: -0.04,
+    greenCast: 0.12    // 新增：整體綠色偏移
+  },
 };
 
 let currentKey = 'cafe';
