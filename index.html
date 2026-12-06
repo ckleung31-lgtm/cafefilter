@@ -358,7 +358,7 @@ function hueToRgbOffset(deg) {
   else if (h < 240) { r = 0; g = x; b = 1; }
   else if (h < 300) { r = x; g = 0; b = 1; }
   else              { r = 1; g = 0; b = x; }
-  return { r: r - 0.35, g: g - 0.35, b: b - 0.35 };
+  return { r: r - 0.3333, g: g - 0.3333, b: b - 0.3333 };
 }
 
 function softRollOffChannel(v, amount) {
@@ -489,7 +489,7 @@ function applyFilterToCanvas(w, h) {
         else if (newH < 240) { r2 = 0; g2 = x; b2 = c; }
         else if (newH < 300) { r2 = x; g2 = 0; b2 = c; }
         else                 { r2 = c; g2 = 0; b2 = x; }
-        const blend = Math.min(1, totalWeight);
+        const blend = Math.min(1, totalWeight) * Math.min(1, hsv.s * 4);
         r = r * (1 - blend) + (r2 + m) * 255 * blend;
         g = g * (1 - blend) + (g2 + m) * 255 * blend;
         b = b * (1 - blend) + (b2 + m) * 255 * blend;
@@ -604,16 +604,45 @@ function applyFilterToCanvas(w, h) {
 
 saveBtn.onclick = () => {
   if (!currentImage) return;
-  const img = currentImage;
-  const w = img.width, h = img.height;
-  canvas.width = w;
-  canvas.height = h;
-  ctx.drawImage(img, 0, 0, w, h);
-  applyFilterToCanvas(w, h);
-  const a = document.createElement('a');
-  a.download = 'greendoor_' + currentKey + '_' + Date.now() + '.jpg';
-  a.href = canvas.toDataURL('image/jpeg', 0.92);
-  a.click();
+  saveBtn.disabled = true;
+  saveBtn.textContent = '處理中…';
+
+  setTimeout(() => {
+    try {
+      const img = currentImage;
+      const w = img.width, h = img.height;
+      canvas.width = w;
+      canvas.height = h;
+      ctx.drawImage(img, 0, 0, w, h);
+      applyFilterToCanvas(w, h);
+
+      const dataUrl = canvas.toDataURL('image/jpeg', 0.92);
+      const filename = 'greendoor_' + currentKey + '_' + Date.now() + '.jpg';
+
+      const a = document.createElement('a');
+      a.href = dataUrl;
+      a.download = filename;
+      a.target = '_blank';
+      a.rel = 'noopener';
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+
+      if (/iPad|iPhone|iPod/.test(navigator.userAgent)) {
+        setTimeout(() => {
+          const win = window.open();
+          if (win) {
+            win.document.write('<img src="' + dataUrl + '" style="max-width:100%"><p style="font-family:sans-serif;text-align:center">長按圖片 → 儲存到相片</p>');
+          }
+        }, 300);
+      }
+    } catch (err) {
+      alert('圖片太大，無法輸出，請換一張較小的照片');
+    } finally {
+      saveBtn.disabled = false;
+      saveBtn.textContent = '下載';
+    }
+  }, 50);
 };
 </script>
 </body>
