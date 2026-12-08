@@ -176,7 +176,7 @@
   <div class="brand-title"><span class="brand-dot"></span>GREEN DOOR COFFEE</div>
   <div class="sub-bar">
     <span>咖啡光影與底片調色</span>
-    <button class="ver-badge" id="verBtn" title="查看版本資訊">v2.1.0</button>
+    <button class="ver-badge" id="verBtn" title="查看版本資訊">v2.2.0</button>
   </div>
 </header>
 
@@ -193,9 +193,9 @@
 <div class="controls">
   <div class="filters" id="filters"></div>
   <div class="strength-row">
-    <span class="strength-label" id="resetStrength" title="點擊重設為 80%">強度</span>
-    <input type="range" id="strength" min="0" max="100" value="80">
-    <span id="strengthVal" title="點擊重設為 80%">80%</span>
+    <span class="strength-label" id="resetStrength" title="點擊重設為 65%">強度</span>
+    <input type="range" id="strength" min="0" max="100" value="65">
+    <span id="strengthVal" title="點擊重設為 65%">65%</span>
   </div>
   <div class="actions">
     <button class="btn btn-secondary" id="pickBtn">選照片</button>
@@ -222,11 +222,14 @@
 // ============================================================
 // Version Control
 // ============================================================
+const DEFAULT_STRENGTH = 65;
+
 const APP_META = {
-  version: 'v2.1.0',
+  version: 'v2.2.0',
   updated: '2026-12-08',
   changelog: [
-    { ver: 'v2.1.0', note: '預覽改用 Canvas 渲染並禁用長按系統選單；強化「底片 · Lomo」濃重暗角、粗獷顆粒感與青綠／暖金色彩分離，與 Leica 明顯區隔。' },
+    { ver: 'v2.2.0', note: '收斂雙重對比與色彩向量疊加，加入暗部與極低飽和色相保護減少色塊失真，預設強度調整為 65%。' },
+    { ver: 'v2.1.0', note: '預覽改用 Canvas 渲染並禁用長按系統選單；強化「底片 · Lomo」濃重暗角、粗獷顆粒感與青綠／暖金色彩分離。' },
     { ver: 'v2.0.0', note: '以 v2 重新起算；新增「室內黃光」、「射燈 · Leica」、「戶外 · Fuji」、「奶咖 · Canon」與「底片 · Lomo」咖啡場景預設。' }
   ]
 };
@@ -234,86 +237,84 @@ const APP_META = {
 const PRESETS = {
   greendoor: {
     label: 'Green Door',
-    temp: 0.03, tint: 0.01, contrast: 0.14, brightness: 0.02,
-    saturation: 0.03, fade: 0.03, highlightRollOff: 0.35, vignette: 0.12, vignettePow: 1.1, grain: 0.02,
-    shadowsWarm: 0.02, highlightWarm: 0.02, greenCast: 0,
-    hueShifts: [{ target: 35, range: 25, shift: 4, strength: 0.45 }],
-    curve: { contrast: 0.08, blackLift: 0.02, blueShadow: 0, blueHighlight: 0, greenMid: 0 },
-    colorGrade: { shadowHue: 205, shadowSat: 0.06, midHue: 32, midSat: 0.08, highHue: 42, highSat: 0.05 },
-    calibrateBlue: 0.05
+    temp: 0.02, tint: 0.005, contrast: 0.07, brightness: 0.015,
+    saturation: 0.02, fade: 0.02, highlightRollOff: 0.40, vignette: 0.08, vignettePow: 1.2, grain: 0.015,
+    shadowsWarm: 0.01, highlightWarm: 0.01, greenCast: 0,
+    hueShifts: [{ target: 35, range: 25, shift: 3, strength: 0.35 }],
+    curve: { contrast: 0.05, blackLift: 0.015, blueShadow: 0, blueHighlight: 0, greenMid: 0 },
+    colorGrade: { shadowHue: 205, shadowSat: 0.04, midHue: 32, midSat: 0.05, highHue: 42, highSat: 0.03 },
+    calibrateBlue: 0.03
   },
   warmIndoor: {
     label: '室內黃光',
-    temp: -0.08, tint: 0.01, contrast: 0.12, brightness: 0.01,
-    saturation: -0.06, fade: 0.03, highlightRollOff: 0.35, vignette: 0.10, vignettePow: 1.1, grain: 0.02,
+    temp: -0.06, tint: 0.005, contrast: 0.06, brightness: 0.01,
+    saturation: -0.04, fade: 0.02, highlightRollOff: 0.40, vignette: 0.07, vignettePow: 1.2, grain: 0.015,
     shadowsWarm: 0, highlightWarm: 0, greenCast: 0,
-    hueShifts: [
-      { target: 52, range: 30, shift: -10, strength: 0.65 }
-    ],
-    curve: { contrast: 0.08, blackLift: 0.02, blueShadow: 0.03, blueHighlight: 0, greenMid: 0 },
-    colorGrade: { shadowHue: 205, shadowSat: 0.06, midHue: 30, midSat: 0.05, highHue: 40, highSat: 0.04 },
+    hueShifts: [{ target: 52, range: 30, shift: -7, strength: 0.45 }],
+    curve: { contrast: 0.04, blackLift: 0.015, blueShadow: 0.02, blueHighlight: 0, greenMid: 0 },
+    colorGrade: { shadowHue: 205, shadowSat: 0.04, midHue: 30, midSat: 0.03, highHue: 40, highSat: 0.03 },
     calibrateBlue: 0
   },
   leicaSpot: {
     label: '射燈 · Leica',
-    temp: 0.04, tint: 0.0, contrast: 0.25, brightness: -0.01,
-    saturation: 0.02, fade: 0.04, highlightRollOff: 0.30, vignette: 0.20, vignettePow: 1.1, grain: 0.03,
-    shadowsWarm: 0.02, highlightWarm: 0.04, greenCast: 0,
+    temp: 0.025, tint: 0, contrast: 0.13, brightness: -0.005,
+    saturation: 0.01, fade: 0.025, highlightRollOff: 0.35, vignette: 0.14, vignettePow: 1.2, grain: 0.02,
+    shadowsWarm: 0.01, highlightWarm: 0.025, greenCast: 0,
     hueShifts: [
-      { target: 25, range: 25, shift: 6, strength: 0.5 },
-      { target: 50, range: 25, shift: -6, strength: 0.4 }
+      { target: 25, range: 25, shift: 4, strength: 0.35 },
+      { target: 50, range: 25, shift: -4, strength: 0.3 }
     ],
-    curve: { contrast: 0.18, blackLift: 0.02, blueShadow: 0.02, blueHighlight: -0.04, greenMid: 0 },
-    colorGrade: { shadowHue: 215, shadowSat: 0.08, midHue: 30, midSat: 0.10, highHue: 38, highSat: 0.12 },
-    calibrateBlue: 0.12
+    curve: { contrast: 0.09, blackLift: 0.015, blueShadow: 0.015, blueHighlight: -0.025, greenMid: 0 },
+    colorGrade: { shadowHue: 215, shadowSat: 0.05, midHue: 30, midSat: 0.06, highHue: 38, highSat: 0.07 },
+    calibrateBlue: 0.06
   },
   fujiOutdoor: {
     label: '戶外 · Fuji',
-    temp: -0.02, tint: 0.01, contrast: 0.16, brightness: 0.01,
-    saturation: -0.14, fade: 0.09, highlightRollOff: 0.45, vignette: 0.14, vignettePow: 1.1, grain: 0.04,
-    shadowsWarm: -0.02, highlightWarm: 0.03, greenCast: 0,
+    temp: -0.015, tint: 0.005, contrast: 0.08, brightness: 0.01,
+    saturation: -0.09, fade: 0.06, highlightRollOff: 0.48, vignette: 0.10, vignettePow: 1.2, grain: 0.025,
+    shadowsWarm: -0.015, highlightWarm: 0.02, greenCast: 0,
     hueShifts: [
-      { target: 45,  range: 30, shift: -8,  strength: 0.6 },
-      { target: 135, range: 40, shift: 18,  strength: 0.65 },
-      { target: 210, range: 35, shift: -12, strength: 0.6 }
+      { target: 45,  range: 30, shift: -5,  strength: 0.45 },
+      { target: 135, range: 40, shift: 12,  strength: 0.45 },
+      { target: 210, range: 35, shift: -8,  strength: 0.4 }
     ],
-    curve: { contrast: 0.12, blackLift: 0.04, blueShadow: 0.06, blueHighlight: -0.05, greenMid: 0.02 },
-    colorGrade: { shadowHue: 195, shadowSat: 0.14, midHue: 170, midSat: 0.05, highHue: 40, highSat: 0.12 },
-    calibrateBlue: 0.08
+    curve: { contrast: 0.06, blackLift: 0.025, blueShadow: 0.04, blueHighlight: -0.03, greenMid: 0.015 },
+    colorGrade: { shadowHue: 195, shadowSat: 0.08, midHue: 170, midSat: 0.03, highHue: 40, highSat: 0.07 },
+    calibrateBlue: 0.04
   },
   canonLatte: {
     label: '奶咖 · Canon',
-    temp: 0.05, tint: 0.03, contrast: 0.08, brightness: 0.04,
-    saturation: 0.04, fade: 0.04, highlightRollOff: 0.40, vignette: 0.08, vignettePow: 1.1, grain: 0.01,
-    shadowsWarm: 0.02, highlightWarm: 0.02, greenCast: 0,
+    temp: 0.03, tint: 0.015, contrast: 0.04, brightness: 0.025,
+    saturation: 0.025, fade: 0.025, highlightRollOff: 0.45, vignette: 0.05, vignettePow: 1.2, grain: 0.01,
+    shadowsWarm: 0.015, highlightWarm: 0.015, greenCast: 0,
     hueShifts: [
-      { target: 20, range: 25, shift: 5, strength: 0.45 },
-      { target: 55, range: 25, shift: -4, strength: 0.35 }
+      { target: 20, range: 25, shift: 3, strength: 0.3 },
+      { target: 55, range: 25, shift: -2, strength: 0.25 }
     ],
-    curve: { contrast: 0.05, blackLift: 0.02, blueShadow: 0, blueHighlight: 0, greenMid: 0 },
-    colorGrade: { shadowHue: 200, shadowSat: 0.04, midHue: 28, midSat: 0.07, highHue: 45, highSat: 0.08 },
+    curve: { contrast: 0.03, blackLift: 0.015, blueShadow: 0, blueHighlight: 0, greenMid: 0 },
+    colorGrade: { shadowHue: 200, shadowSat: 0.03, midHue: 28, midSat: 0.04, highHue: 45, highSat: 0.05 },
     calibrateBlue: 0
   },
   lomo: {
     label: '底片 · Lomo',
-    temp: 0.04, tint: -0.04, contrast: 0.30, brightness: -0.02,
-    saturation: 0.22, fade: 0.05, highlightRollOff: 0.30, vignette: 0.58, vignettePow: 0.85, grain: 0.15,
-    shadowsWarm: -0.05, highlightWarm: 0.08, greenCast: 0.04,
+    temp: 0.025, tint: -0.025, contrast: 0.14, brightness: -0.01,
+    saturation: 0.12, fade: 0.035, highlightRollOff: 0.35, vignette: 0.42, vignettePow: 0.95, grain: 0.10,
+    shadowsWarm: -0.03, highlightWarm: 0.045, greenCast: 0.02,
     hueShifts: [
-      { target: 45,  range: 32, shift: -14, strength: 0.75 },
-      { target: 145, range: 40, shift: 18,  strength: 0.70 },
-      { target: 215, range: 35, shift: -18, strength: 0.70 }
+      { target: 45,  range: 32, shift: -9,  strength: 0.5 },
+      { target: 145, range: 40, shift: 12,  strength: 0.45 },
+      { target: 215, range: 35, shift: -11, strength: 0.45 }
     ],
-    curve: { contrast: 0.20, blackLift: 0.03, blueShadow: 0.06, blueHighlight: -0.09, greenMid: 0.04 },
-    colorGrade: { shadowHue: 165, shadowSat: 0.24, midHue: 150, midSat: 0.08, highHue: 45, highSat: 0.22 },
-    calibrateBlue: 0.20
+    curve: { contrast: 0.10, blackLift: 0.02, blueShadow: 0.035, blueHighlight: -0.05, greenMid: 0.02 },
+    colorGrade: { shadowHue: 165, shadowSat: 0.14, midHue: 150, midSat: 0.05, highHue: 45, highSat: 0.12 },
+    calibrateBlue: 0.09
   }
 };
 
 let currentKey = 'greendoor';
 let currentSource = null;
-let originalImageData = null; // 預覽尺寸原圖像素快取
-let strength = 0.8;
+let originalImageData = null;
+let strength = DEFAULT_STRENGTH / 100;
 let rafId = null;
 
 const viewCanvas = document.getElementById('viewCanvas');
@@ -368,6 +369,9 @@ function selectFilter(key) {
 }
 
 // ===== 強度控制與一鍵重設 =====
+strengthEl.value = DEFAULT_STRENGTH;
+strengthVal.textContent = DEFAULT_STRENGTH + '%';
+
 strengthEl.oninput = () => {
   strength = strengthEl.value / 100;
   strengthVal.textContent = strengthEl.value + '%';
@@ -375,9 +379,9 @@ strengthEl.oninput = () => {
 };
 
 function resetStrengthToDefault() {
-  strengthEl.value = 80;
-  strength = 0.8;
-  strengthVal.textContent = '80%';
+  strengthEl.value = DEFAULT_STRENGTH;
+  strength = DEFAULT_STRENGTH / 100;
+  strengthVal.textContent = DEFAULT_STRENGTH + '%';
   scheduleRender();
 }
 document.getElementById('resetStrength').onclick = resetStrengthToDefault;
@@ -442,7 +446,7 @@ function loadFile(input) {
 loadFile(document.getElementById('fileInput'));
 loadFile(document.getElementById('cameraInput'));
 
-// ===== 按住對比原圖 & 左右滑動切換（阻擋系統長按選單） =====
+// ===== 按住對比原圖 & 左右滑動切換 =====
 let touchStartX = 0, touchStartY = 0, isSwiping = false, holdTimer = null, showingOrig = false;
 
 function showOriginal(active) {
@@ -537,9 +541,9 @@ function hueToRgbOffset(deg) {
 }
 
 function softRollOffChannel(v, amount) {
-  if (!amount || v <= 160) return v;
-  const t = Math.min(1, (v - 160) / 95);
-  const compressed = 160 + (v - 160) * (1 - amount * 0.35 * t);
+  if (!amount || v <= 165) return v;
+  const t = Math.min(1, (v - 165) / 90);
+  const compressed = 165 + (v - 165) * (1 - amount * 0.35 * t);
   return v * (1 - amount) + compressed * amount;
 }
 
@@ -567,16 +571,16 @@ function processImageData(imageData, w, h, grainScale) {
   const fade = p.fade * s;
   const rollOff = (p.highlightRollOff || 0) * s;
   const vignette = p.vignette * s;
-  const vignettePow = p.vignettePow || 1.1;
+  const vignettePow = p.vignettePow || 1.2;
   const grain = p.grain * s * grainScale;
   const shadowsWarm = p.shadowsWarm * s;
   const highlightWarm = (p.highlightWarm || 0) * s;
   const greenCast = (p.greenCast || 0) * s;
   const calibrateBlue = (p.calibrateBlue || 0) * s;
 
-  const rMul = 1 + temp * 0.35 + tint * 0.15;
-  const gMul = 1 - tint * 0.10;
-  const bMul = 1 - temp * 0.35 + tint * 0.15;
+  const rMul = 1 + temp * 0.25 + tint * 0.10;
+  const gMul = 1 - tint * 0.08;
+  const bMul = 1 - temp * 0.25 + tint * 0.10;
 
   const hueShifts = (p.hueShifts || []).map(hs => ({
     target: hs.target,
@@ -630,39 +634,44 @@ function processImageData(imageData, w, h, grainScale) {
     g = lum + (g - lum) * sat;
     b = lum + (b - lum) * sat;
 
+    // 色相偏移：加入暗部與極低飽和度保護，減低色塊斷層
     if (hueShifts.length) {
       const hsv = rgbToHsv(
         Math.max(0, Math.min(255, r)),
         Math.max(0, Math.min(255, g)),
         Math.max(0, Math.min(255, b))
       );
-      let totalShift = 0, totalWeight = 0;
-      for (let k = 0; k < hueShifts.length; k++) {
-        const hs = hueShifts[k];
-        let diff = Math.abs(hsv.h - hs.target);
-        if (diff > 180) diff = 360 - diff;
-        if (diff < hs.range) {
-          const wgt = (1 - diff / hs.range) * hs.strength;
-          totalShift += hs.shift * wgt;
-          totalWeight += wgt;
+      if (hsv.s > 0.04 && hsv.v > 0.08) {
+        let totalShift = 0, totalWeight = 0;
+        for (let k = 0; k < hueShifts.length; k++) {
+          const hs = hueShifts[k];
+          let diff = Math.abs(hsv.h - hs.target);
+          if (diff > 180) diff = 360 - diff;
+          if (diff < hs.range) {
+            const wgt = (1 - diff / hs.range) * hs.strength;
+            totalShift += hs.shift * wgt;
+            totalWeight += wgt;
+          }
         }
-      }
-      if (totalWeight > 0) {
-        const newH = (hsv.h + totalShift / totalWeight + 360) % 360;
-        const c = hsv.v * hsv.s;
-        const x = c * (1 - Math.abs((newH / 60) % 2 - 1));
-        const m = hsv.v - c;
-        let r2 = 0, g2 = 0, b2 = 0;
-        if (newH < 60)       { r2 = c; g2 = x; b2 = 0; }
-        else if (newH < 120) { r2 = x; g2 = c; b2 = 0; }
-        else if (newH < 180) { r2 = 0; g2 = c; b2 = x; }
-        else if (newH < 240) { r2 = 0; g2 = x; b2 = c; }
-        else if (newH < 300) { r2 = x; g2 = 0; b2 = c; }
-        else                 { r2 = c; g2 = 0; b2 = x; }
-        const blend = Math.min(1, totalWeight) * Math.min(1, hsv.s * 4);
-        r = r * (1 - blend) + (r2 + m) * 255 * blend;
-        g = g * (1 - blend) + (g2 + m) * 255 * blend;
-        b = b * (1 - blend) + (b2 + m) * 255 * blend;
+        if (totalWeight > 0) {
+          const newH = (hsv.h + totalShift / totalWeight + 360) % 360;
+          const c = hsv.v * hsv.s;
+          const x = c * (1 - Math.abs((newH / 60) % 2 - 1));
+          const m = hsv.v - c;
+          let r2 = 0, g2 = 0, b2 = 0;
+          if (newH < 60)       { r2 = c; g2 = x; b2 = 0; }
+          else if (newH < 120) { r2 = x; g2 = c; b2 = 0; }
+          else if (newH < 180) { r2 = 0; g2 = c; b2 = x; }
+          else if (newH < 240) { r2 = 0; g2 = x; b2 = c; }
+          else if (newH < 300) { r2 = x; g2 = 0; b2 = c; }
+          else                 { r2 = c; g2 = 0; b2 = x; }
+          const satGuard = Math.min(1, (hsv.s - 0.04) * 5);
+          const valGuard = Math.min(1, (hsv.v - 0.08) * 4);
+          const blend = Math.min(1, totalWeight) * satGuard * valGuard;
+          r = r * (1 - blend) + (r2 + m) * 255 * blend;
+          g = g * (1 - blend) + (g2 + m) * 255 * blend;
+          b = b * (1 - blend) + (b2 + m) * 255 * blend;
+        }
       }
     }
 
@@ -696,19 +705,19 @@ function processImageData(imageData, w, h, grainScale) {
     if (grade) {
       const l = (r + g + b) / 765;
       if (grade.shadowSat) {
-        const sw = Math.max(0, 1 - l * 2) * grade.shadowSat * 45;
+        const sw = Math.max(0, 1 - l * 2) * grade.shadowSat * 28;
         r += grade.shadowVec.r * sw;
         g += grade.shadowVec.g * sw;
         b += grade.shadowVec.b * sw;
       }
       if (grade.midSat) {
-        const mw = Math.sin(l * Math.PI) * grade.midSat * 35;
+        const mw = Math.sin(l * Math.PI) * grade.midSat * 22;
         r += grade.midVec.r * mw;
         g += grade.midVec.g * mw;
         b += grade.midVec.b * mw;
       }
       if (grade.highSat) {
-        const hw = Math.max(0, l * 2 - 1) * grade.highSat * 40;
+        const hw = Math.max(0, l * 2 - 1) * grade.highSat * 25;
         r += grade.highVec.r * hw;
         g += grade.highVec.g * hw;
         b += grade.highVec.b * hw;
@@ -718,36 +727,36 @@ function processImageData(imageData, w, h, grainScale) {
     if (calibrateBlue) {
       const warm = (r - b) / 255;
       if (warm > 0) {
-        r += calibrateBlue * warm * 25;
-        b -= calibrateBlue * warm * 15;
+        r += calibrateBlue * warm * 16;
+        b -= calibrateBlue * warm * 10;
       } else {
-        b += calibrateBlue * (-warm) * 25;
-        r -= calibrateBlue * (-warm) * 15;
+        b += calibrateBlue * (-warm) * 16;
+        r -= calibrateBlue * (-warm) * 10;
       }
     }
 
     if (shadowsWarm) {
       const l = (r + g + b) / 3;
       const wgt = Math.max(0, 1 - l / 180) * shadowsWarm * 255;
-      r += wgt * 0.9; g += wgt * 0.5; b -= wgt * 0.2;
+      r += wgt * 0.7; g += wgt * 0.4; b -= wgt * 0.15;
     }
 
     if (highlightWarm) {
       const l = (r + g + b) / 3;
       const wgt = Math.max(0, (l - 90) / 165) * highlightWarm * 255;
-      r += wgt * 0.9; g += wgt * 0.4; b -= wgt * 0.3;
+      r += wgt * 0.7; g += wgt * 0.3; b -= wgt * 0.2;
     }
 
     if (greenCast) {
-      g += greenCast * 40;
-      r -= greenCast * 18;
-      b -= greenCast * 18;
+      g += greenCast * 28;
+      r -= greenCast * 12;
+      b -= greenCast * 12;
     }
 
     if (fade) {
-      r = r * (1 - fade) + (128 + (r - 128) * 0.6) * fade;
-      g = g * (1 - fade) + (128 + (g - 128) * 0.6) * fade;
-      b = b * (1 - fade) + (128 + (b - 128) * 0.6) * fade;
+      r = r * (1 - fade) + (128 + (r - 128) * 0.7) * fade;
+      g = g * (1 - fade) + (128 + (g - 128) * 0.7) * fade;
+      b = b * (1 - fade) + (128 + (b - 128) * 0.7) * fade;
     }
 
     if (vignette) {
@@ -788,7 +797,6 @@ saveBtn.onclick = () => {
       exportCtx.drawImage(src, 0, 0, w, h);
 
       const fullData = exportCtx.getImageData(0, 0, w, h);
-      // 依解析度比例放大顆粒強度，確保高解析度輸出與預覽顆粒感一致
       const grainScale = Math.max(1, Math.max(w, h) / 1400);
       processImageData(fullData, w, h, grainScale);
       exportCtx.putImageData(fullData, 0, 0);
