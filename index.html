@@ -54,13 +54,19 @@
   .stage {
     flex: 1 1 auto; display: flex; flex-direction: column;
     align-items: center; justify-content: center;
-    padding: 16px; min-height: 200px; position: relative; touch-action: pan-y;
+    padding: 16px; min-height: 200px; position: relative;
+    touch-action: pan-y;
+    -webkit-touch-callout: none;
+    user-select: none;
+    -webkit-user-select: none;
   }
-  #preview {
+  #viewCanvas {
     max-width: 100%; max-height: 46dvh; border-radius: 8px;
-    background: #000; display: none; object-fit: contain;
+    background: #000; display: none;
     box-shadow: 0 12px 32px rgba(0,0,0,0.45);
-    user-select: none; -webkit-user-drag: none;
+    -webkit-touch-callout: none;
+    user-select: none;
+    -webkit-user-select: none;
   }
   .placeholder {
     width: 100%; max-width: 320px; padding: 36px 24px;
@@ -73,7 +79,7 @@
   .placeholder small { font-size: 11.5px; color: #685f56; }
   .orig-badge {
     position: absolute; top: 14px; left: 50%; transform: translateX(-50%);
-    background: rgba(17, 16, 15, 0.82); border: 1px solid var(--border);
+    background: rgba(17, 16, 15, 0.85); border: 1px solid var(--border);
     color: var(--text); font-size: 11px;
     padding: 4px 12px; border-radius: 20px; letter-spacing: 1px;
     display: none; pointer-events: none;
@@ -170,7 +176,7 @@
   <div class="brand-title"><span class="brand-dot"></span>GREEN DOOR COFFEE</div>
   <div class="sub-bar">
     <span>咖啡光影與底片調色</span>
-    <button class="ver-badge" id="verBtn" title="查看版本資訊">v2.0.0</button>
+    <button class="ver-badge" id="verBtn" title="查看版本資訊">v2.1.0</button>
   </div>
 </header>
 
@@ -179,7 +185,7 @@
     <span>點擊選取或拍攝咖啡照片</span>
     <small>支援手沖、拉花與店內光影調色</small>
   </div>
-  <img id="preview" alt="預覽">
+  <canvas id="viewCanvas"></canvas>
   <div class="orig-badge" id="origBadge">原圖對比</div>
   <div class="swipe-hint" id="swipeHint" style="display:none">左右滑動切換濾鏡 · 按住畫面對比原圖</div>
 </div>
@@ -210,17 +216,18 @@
 
 <input type="file" id="fileInput" accept="image/*">
 <input type="file" id="cameraInput" accept="image/*" capture="environment">
-<canvas id="canvas" style="display:none"></canvas>
+<canvas id="exportCanvas" style="display:none"></canvas>
 
 <script>
 // ============================================================
-// Version Control (v2 起算)
+// Version Control
 // ============================================================
 const APP_META = {
-  version: 'v2.0.0',
+  version: 'v2.1.0',
   updated: '2026-12-08',
   changelog: [
-    { ver: 'v2.0.0', note: '以 v2 重新起算；移除 Blade Runner 與 Matrix，新增「室內黃光」、「射燈 · Leica」、「戶外 · Fuji」、「奶咖 · Canon」與「底片 · Lomo」咖啡場景預設。' }
+    { ver: 'v2.1.0', note: '預覽改用 Canvas 渲染並禁用長按系統選單；強化「底片 · Lomo」濃重暗角、粗獷顆粒感與青綠／暖金色彩分離，與 Leica 明顯區隔。' },
+    { ver: 'v2.0.0', note: '以 v2 重新起算；新增「室內黃光」、「射燈 · Leica」、「戶外 · Fuji」、「奶咖 · Canon」與「底片 · Lomo」咖啡場景預設。' }
   ]
 };
 
@@ -228,7 +235,7 @@ const PRESETS = {
   greendoor: {
     label: 'Green Door',
     temp: 0.03, tint: 0.01, contrast: 0.14, brightness: 0.02,
-    saturation: 0.03, fade: 0.03, highlightRollOff: 0.35, vignette: 0.12, grain: 0.02,
+    saturation: 0.03, fade: 0.03, highlightRollOff: 0.35, vignette: 0.12, vignettePow: 1.1, grain: 0.02,
     shadowsWarm: 0.02, highlightWarm: 0.02, greenCast: 0,
     hueShifts: [{ target: 35, range: 25, shift: 4, strength: 0.45 }],
     curve: { contrast: 0.08, blackLift: 0.02, blueShadow: 0, blueHighlight: 0, greenMid: 0 },
@@ -238,7 +245,7 @@ const PRESETS = {
   warmIndoor: {
     label: '室內黃光',
     temp: -0.08, tint: 0.01, contrast: 0.12, brightness: 0.01,
-    saturation: -0.06, fade: 0.03, highlightRollOff: 0.35, vignette: 0.10, grain: 0.02,
+    saturation: -0.06, fade: 0.03, highlightRollOff: 0.35, vignette: 0.10, vignettePow: 1.1, grain: 0.02,
     shadowsWarm: 0, highlightWarm: 0, greenCast: 0,
     hueShifts: [
       { target: 52, range: 30, shift: -10, strength: 0.65 }
@@ -250,7 +257,7 @@ const PRESETS = {
   leicaSpot: {
     label: '射燈 · Leica',
     temp: 0.04, tint: 0.0, contrast: 0.25, brightness: -0.01,
-    saturation: 0.02, fade: 0.04, highlightRollOff: 0.30, vignette: 0.22, grain: 0.03,
+    saturation: 0.02, fade: 0.04, highlightRollOff: 0.30, vignette: 0.20, vignettePow: 1.1, grain: 0.03,
     shadowsWarm: 0.02, highlightWarm: 0.04, greenCast: 0,
     hueShifts: [
       { target: 25, range: 25, shift: 6, strength: 0.5 },
@@ -263,7 +270,7 @@ const PRESETS = {
   fujiOutdoor: {
     label: '戶外 · Fuji',
     temp: -0.02, tint: 0.01, contrast: 0.16, brightness: 0.01,
-    saturation: -0.14, fade: 0.09, highlightRollOff: 0.45, vignette: 0.14, grain: 0.04,
+    saturation: -0.14, fade: 0.09, highlightRollOff: 0.45, vignette: 0.14, vignettePow: 1.1, grain: 0.04,
     shadowsWarm: -0.02, highlightWarm: 0.03, greenCast: 0,
     hueShifts: [
       { target: 45,  range: 30, shift: -8,  strength: 0.6 },
@@ -277,7 +284,7 @@ const PRESETS = {
   canonLatte: {
     label: '奶咖 · Canon',
     temp: 0.05, tint: 0.03, contrast: 0.08, brightness: 0.04,
-    saturation: 0.04, fade: 0.04, highlightRollOff: 0.40, vignette: 0.08, grain: 0.01,
+    saturation: 0.04, fade: 0.04, highlightRollOff: 0.40, vignette: 0.08, vignettePow: 1.1, grain: 0.01,
     shadowsWarm: 0.02, highlightWarm: 0.02, greenCast: 0,
     hueShifts: [
       { target: 20, range: 25, shift: 5, strength: 0.45 },
@@ -289,31 +296,32 @@ const PRESETS = {
   },
   lomo: {
     label: '底片 · Lomo',
-    temp: 0.03, tint: -0.02, contrast: 0.24, brightness: -0.01,
-    saturation: 0.12, fade: 0.06, highlightRollOff: 0.35, vignette: 0.30, grain: 0.06,
-    shadowsWarm: -0.02, highlightWarm: 0.05, greenCast: 0.02,
+    temp: 0.04, tint: -0.04, contrast: 0.30, brightness: -0.02,
+    saturation: 0.22, fade: 0.05, highlightRollOff: 0.30, vignette: 0.58, vignettePow: 0.85, grain: 0.15,
+    shadowsWarm: -0.05, highlightWarm: 0.08, greenCast: 0.04,
     hueShifts: [
-      { target: 45,  range: 30, shift: -10, strength: 0.65 },
-      { target: 145, range: 35, shift: 14,  strength: 0.55 },
-      { target: 215, range: 35, shift: -14, strength: 0.55 }
+      { target: 45,  range: 32, shift: -14, strength: 0.75 },
+      { target: 145, range: 40, shift: 18,  strength: 0.70 },
+      { target: 215, range: 35, shift: -18, strength: 0.70 }
     ],
-    curve: { contrast: 0.16, blackLift: 0.03, blueShadow: 0.05, blueHighlight: -0.06, greenMid: 0.02 },
-    colorGrade: { shadowHue: 175, shadowSat: 0.12, midHue: 35, midSat: 0.10, highHue: 42, highSat: 0.14 },
-    calibrateBlue: 0.14
+    curve: { contrast: 0.20, blackLift: 0.03, blueShadow: 0.06, blueHighlight: -0.09, greenMid: 0.04 },
+    colorGrade: { shadowHue: 165, shadowSat: 0.24, midHue: 150, midSat: 0.08, highHue: 45, highSat: 0.22 },
+    calibrateBlue: 0.20
   }
 };
 
 let currentKey = 'greendoor';
 let currentSource = null;
-let originalDataUrl = '';
+let originalImageData = null; // 預覽尺寸原圖像素快取
 let strength = 0.8;
 let rafId = null;
 
-const preview = document.getElementById('preview');
+const viewCanvas = document.getElementById('viewCanvas');
+const viewCtx = viewCanvas.getContext('2d');
+const exportCanvas = document.getElementById('exportCanvas');
+const exportCtx = exportCanvas.getContext('2d');
 const placeholder = document.getElementById('placeholder');
 const origBadge = document.getElementById('origBadge');
-const canvas = document.getElementById('canvas');
-const ctx = canvas.getContext('2d');
 const filtersEl = document.getElementById('filters');
 const strengthEl = document.getElementById('strength');
 const strengthVal = document.getElementById('strengthVal');
@@ -397,13 +405,13 @@ function onImageReady(source) {
   const scale = Math.min(1, maxSide / Math.max(source.width, source.height));
   const pw = Math.round(source.width * scale);
   const ph = Math.round(source.height * scale);
-  canvas.width = pw;
-  canvas.height = ph;
-  ctx.drawImage(source, 0, 0, pw, ph);
-  originalDataUrl = canvas.toDataURL('image/jpeg', 0.9);
+  viewCanvas.width = pw;
+  viewCanvas.height = ph;
+  viewCtx.drawImage(source, 0, 0, pw, ph);
+  originalImageData = viewCtx.getImageData(0, 0, pw, ph);
 
   placeholder.style.display = 'none';
-  preview.style.display = 'block';
+  viewCanvas.style.display = 'block';
   swipeHint.style.display = 'block';
   saveBtn.disabled = false;
   render();
@@ -434,19 +442,23 @@ function loadFile(input) {
 loadFile(document.getElementById('fileInput'));
 loadFile(document.getElementById('cameraInput'));
 
-// ===== 按住對比原圖 & 左右滑動切換 =====
+// ===== 按住對比原圖 & 左右滑動切換（阻擋系統長按選單） =====
 let touchStartX = 0, touchStartY = 0, isSwiping = false, holdTimer = null, showingOrig = false;
 
 function showOriginal(active) {
-  if (!currentSource || showingOrig === active) return;
+  if (!originalImageData || showingOrig === active) return;
   showingOrig = active;
   origBadge.style.display = active ? 'block' : 'none';
   if (active) {
-    preview.src = originalDataUrl;
+    viewCtx.putImageData(originalImageData, 0, 0);
   } else {
     render();
   }
 }
+
+stage.addEventListener('contextmenu', (e) => {
+  if (currentSource) e.preventDefault();
+});
 
 stage.addEventListener('touchstart', (e) => {
   if (!currentSource) return;
@@ -455,7 +467,7 @@ stage.addEventListener('touchstart', (e) => {
   isSwiping = false;
   holdTimer = setTimeout(() => {
     if (!isSwiping) showOriginal(true);
-  }, 220);
+  }, 180);
 }, { passive: true });
 
 stage.addEventListener('touchmove', (e) => {
@@ -487,7 +499,12 @@ stage.addEventListener('touchend', (e) => {
   }
 }, { passive: true });
 
-preview.addEventListener('mousedown', () => showOriginal(true));
+stage.addEventListener('touchcancel', () => {
+  clearTimeout(holdTimer);
+  showOriginal(false);
+}, { passive: true });
+
+viewCanvas.addEventListener('mousedown', () => showOriginal(true));
 window.addEventListener('mouseup', () => showOriginal(false));
 
 // ===== 色彩運算 =====
@@ -527,26 +544,20 @@ function softRollOffChannel(v, amount) {
 }
 
 function render() {
-  if (!currentSource) return;
-  const src = currentSource;
-  const maxSide = 1400;
-  const scale = Math.min(1, maxSide / Math.max(src.width, src.height));
-  const w = Math.round(src.width * scale);
-  const h = Math.round(src.height * scale);
-  canvas.width = w;
-  canvas.height = h;
-  ctx.drawImage(src, 0, 0, w, h);
-  applyFilterToCanvas(w, h);
-  preview.src = canvas.toDataURL('image/jpeg', 0.9);
+  if (!originalImageData) return;
+  const w = originalImageData.width;
+  const h = originalImageData.height;
+  const out = new ImageData(new Uint8ClampedArray(originalImageData.data), w, h);
+  processImageData(out, w, h, 1);
+  viewCtx.putImageData(out, 0, 0);
 }
 
-function applyFilterToCanvas(w, h) {
+function processImageData(imageData, w, h, grainScale) {
   const p = PRESETS[currentKey];
   const s = strength;
   if (s <= 0) return;
 
-  const data = ctx.getImageData(0, 0, w, h);
-  const d = data.data;
+  const d = imageData.data;
 
   const temp = p.temp * s;
   const tint = p.tint * s;
@@ -556,7 +567,8 @@ function applyFilterToCanvas(w, h) {
   const fade = p.fade * s;
   const rollOff = (p.highlightRollOff || 0) * s;
   const vignette = p.vignette * s;
-  const grain = p.grain * s;
+  const vignettePow = p.vignettePow || 1.1;
+  const grain = p.grain * s * grainScale;
   const shadowsWarm = p.shadowsWarm * s;
   const highlightWarm = (p.highlightWarm || 0) * s;
   const greenCast = (p.greenCast || 0) * s;
@@ -743,7 +755,7 @@ function applyFilterToCanvas(w, h) {
       const py = ((i >> 2) / w) | 0;
       const dx = px - cx, dy = py - cy;
       const distSq = (dx * dx + dy * dy) / maxDistSq;
-      const v = 1 - vignette * Math.pow(distSq, 1.1);
+      const v = Math.max(0, 1 - vignette * Math.pow(distSq, vignettePow));
       r *= v; g *= v; b *= v;
     }
 
@@ -756,8 +768,6 @@ function applyFilterToCanvas(w, h) {
     d[i+1] = g < 0 ? 0 : g > 255 ? 255 : g;
     d[i+2] = b < 0 ? 0 : b > 255 ? 255 : b;
   }
-
-  ctx.putImageData(data, 0, 0);
 }
 
 // ===== 下載：全解析度輸出 =====
@@ -773,12 +783,17 @@ saveBtn.onclick = () => {
     try {
       const src = currentSource;
       const w = src.width, h = src.height;
-      canvas.width = w;
-      canvas.height = h;
-      ctx.drawImage(src, 0, 0, w, h);
-      applyFilterToCanvas(w, h);
+      exportCanvas.width = w;
+      exportCanvas.height = h;
+      exportCtx.drawImage(src, 0, 0, w, h);
 
-      const dataUrl = canvas.toDataURL('image/jpeg', 0.92);
+      const fullData = exportCtx.getImageData(0, 0, w, h);
+      // 依解析度比例放大顆粒強度，確保高解析度輸出與預覽顆粒感一致
+      const grainScale = Math.max(1, Math.max(w, h) / 1400);
+      processImageData(fullData, w, h, grainScale);
+      exportCtx.putImageData(fullData, 0, 0);
+
+      const dataUrl = exportCanvas.toDataURL('image/jpeg', 0.92);
       const filename = 'greendoor_' + currentKey + '_' + Date.now() + '.jpg';
 
       const a = document.createElement('a');
